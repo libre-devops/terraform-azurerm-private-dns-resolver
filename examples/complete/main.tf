@@ -68,14 +68,14 @@ module "private_dns_resolver" {
   }
 
   inbound_endpoints = {
-    "in-${local.dnspr_name}" = {
+    "in-${var.short}-${var.loc}-${terraform.workspace}-002" = {
       resolver  = local.dnspr_name
       subnet_id = module.network.subnet_ids["snet-dnsin-${local.vnet_name}"]
     }
   }
 
   outbound_endpoints = {
-    "out-${local.dnspr_name}" = {
+    "out-${var.short}-${var.loc}-${terraform.workspace}-002" = {
       resolver  = local.dnspr_name
       subnet_id = module.network.subnet_ids["snet-dnsout-${local.vnet_name}"]
     }
@@ -83,7 +83,7 @@ module "private_dns_resolver" {
 
   forwarding_rulesets = {
     (local.frs_name) = {
-      outbound_endpoints = ["out-${local.dnspr_name}"]
+      outbound_endpoints = ["out-${var.short}-${var.loc}-${terraform.workspace}-002"]
     }
   }
 

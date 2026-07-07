@@ -86,7 +86,7 @@ module "private_dns_resolver" {
   }
 
   inbound_endpoints = {
-    "in-${local.dnspr_name}" = {
+    "in-${var.short}-${var.loc}-${terraform.workspace}-001" = {
       resolver  = local.dnspr_name
       subnet_id = module.network.subnet_ids["snet-dnsin-${local.vnet_name}"]
     }

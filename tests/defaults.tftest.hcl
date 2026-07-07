@@ -18,14 +18,14 @@ variables {
   }
 
   inbound_endpoints = {
-    "in-dnspr-ldo-uks-tst-001" = {
+    "in-ldo-uks-tst-001" = {
       resolver  = "dnspr-ldo-uks-tst-001"
       subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-dnspr-01/providers/Microsoft.Network/virtualNetworks/vnet-ldo-uks-tst-001/subnets/snet-dnsin"
     }
   }
 
   outbound_endpoints = {
-    "out-dnspr-ldo-uks-tst-001" = {
+    "out-ldo-uks-tst-001" = {
       resolver  = "dnspr-ldo-uks-tst-001"
       subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-dnspr-01/providers/Microsoft.Network/virtualNetworks/vnet-ldo-uks-tst-001/subnets/snet-dnsout"
     }
@@ -33,7 +33,7 @@ variables {
 
   forwarding_rulesets = {
     "dnsfrs-ldo-uks-tst-001" = {
-      outbound_endpoints = ["out-dnspr-ldo-uks-tst-001"]
+      outbound_endpoints = ["out-ldo-uks-tst-001"]
     }
   }
 
@@ -76,7 +76,7 @@ run "renders_the_full_family" {
   }
 
   assert {
-    condition     = azurerm_private_dns_resolver_inbound_endpoint.this["in-dnspr-ldo-uks-tst-001"].ip_configurations[0].private_ip_allocation_method == "Dynamic"
+    condition     = azurerm_private_dns_resolver_inbound_endpoint.this["in-ldo-uks-tst-001"].ip_configurations[0].private_ip_allocation_method == "Dynamic"
     error_message = "The inbound endpoint allocation method should default to Dynamic."
   }
 
