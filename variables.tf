@@ -172,7 +172,10 @@ variable "outbound_endpoints" {
 variable "resolvers" {
   description = <<-EOT
     Map of DNS private resolvers keyed by name (dnspr-...). Azure allows ONE resolver per
-    virtual network, and the resolver must live in the vnet's region. Endpoints reference their
+    virtual network, and the resolver must live in the vnet's region. The vnet must NOT have
+    virtual network encryption enabled: encrypted vnets do not support the resolver (nor
+    Application Gateway or Azure Firewall), so leave the network module's
+    encryption_enforcement at its null default on resolver vnets. Endpoints reference their
     resolver by this map's keys.
   EOT
   type = map(object({
