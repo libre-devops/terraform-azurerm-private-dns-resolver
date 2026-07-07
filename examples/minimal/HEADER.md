@@ -14,7 +14,9 @@
 
 # Minimal example
 
-The smallest valid call to this module: required inputs only. The environment comes from the
+The smallest valid call to this module: one resolver with one inbound endpoint on a delegated
+subnet, the smallest billable set that gives on-premises and peered networks an IP to resolve
+Azure private zones through. The environment comes from the
 Terraform workspace (`terraform.workspace`), not a variable. Run it with `just e2e minimal`, which
 applies the stack then always destroys it.
 

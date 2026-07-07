@@ -1,10 +1,4 @@
 <!--
-  This is the template for every Libre DevOps Terraform module. When you create a module from it:
-    - replace the title, tagline, and the CI workflow / repo name in the badge URLs
-    - replace the resources in main.tf, and the variables, outputs, and examples to match
-    - run `just docs` (or Sort-LdoTerraform.ps1) to regenerate the section between the markers
--->
-<!--
   Keep the title and badges OUTSIDE the centered <div>: the Terraform Registry's markdown renderer
   does not parse markdown inside an HTML block, so a # heading or [![badge]] in the div renders as
   literal text on the registry. Only the logo (HTML) goes in the div.
@@ -18,67 +12,42 @@
   </a>
 </div>
 
-# Terraform Module Template
+# Terraform Azure Private DNS Resolver
 
-A starting point for Libre DevOps Terraform modules: the standard file layout, examples, tests, and tooling.
+Azure DNS Private Resolver: resolver, inbound and outbound endpoints, forwarding rulesets,
+rules, and vnet links, the hybrid DNS piece that keeps resolution working once anything goes
+private-endpoint-only.
 
-[![CI](https://github.com/libre-devops/terraform-module-template/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-module-template/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/libre-devops/terraform-module-template?sort=semver&label=release)](https://github.com/libre-devops/terraform-module-template/releases/latest)
+[![CI](https://github.com/libre-devops/terraform-azurerm-private-dns-resolver/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-azurerm-private-dns-resolver/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/libre-devops/terraform-azurerm-private-dns-resolver?sort=semver&label=release)](https://github.com/libre-devops/terraform-azurerm-private-dns-resolver/releases/latest)
 [![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)
-[![License](https://img.shields.io/github/license/libre-devops/terraform-module-template)](./LICENSE)
+[![License](https://img.shields.io/github/license/libre-devops/terraform-azurerm-private-dns-resolver)](./LICENSE)
 
 ---
 
-## Usage
+## Overview
 
-```hcl
-module "this" {
-  source = "libre-devops/<module>/azurerm"
+The DNS Private Resolver is what lets on-premises networks resolve Azure privatelink zones
+(inbound) and lets Azure conditionally forward corp domains back out (outbound), without
+running DNS VMs. The module manages the whole six-resource family as typed maps, cross
+referenced by key:
 
-  name     = "rg-ldo-uks-dev-01"
-  location = "uksouth"
-  tags     = { environment = "dev" }
-}
-```
+- **Resolvers** bind to a vnet (Azure allows exactly one per vnet); **inbound endpoints** give
+  peered and on-premises networks an IP to query, on a dedicated subnet delegated to
+  Microsoft.Network/dnsResolvers; **outbound endpoints** (their own delegated subnet) carry
+  conditional forwarding out.
+- **Forwarding rulesets** bind outbound endpoints, **rules** send FQDNs (trailing dot enforced
+  at plan time, ARM refuses them otherwise) to target DNS servers, and a bare "." domain is the
+  documented forward-everything wildcard, with its caveats spelled out on the variable: the
+  target must also resolve public names, Azure-reserved domains bypass it, and it must never be
+  used on a vnet carrying an ExpressRoute gateway. **Vnet links** make rules apply to spokes.
+- **Cost is treated as a first-class concern**: endpoints bill hourly whether used or not, so
+  check blocks surface rulesets that forward nothing and outbound endpoints nothing consumes,
+  and this repo's CI destroy step runs unconditionally so even a failed apply cannot strand
+  endpoints.
+- **Composition-ready outputs**: ids and zipmaps per family, and inbound_endpoint_ips, the
+  addresses on-premises conditional forwarders and DNS server settings point at.
 
-## Examples
-
-- [`examples/minimal`](./examples/minimal) - the smallest valid call (required inputs only).
-- [`examples/complete`](./examples/complete) - every supported input exercised.
-
-## Developing
-
-Local work needs **PowerShell 7+** and **[`just`](https://github.com/casey/just)**, because the recipes
-wrap the [LibreDevOpsHelpers](https://www.powershellgallery.com/packages/LibreDevOpsHelpers)
-PowerShell module (the same engine the `libre-devops/terraform-azure` action runs in CI). Install
-just with `brew install just`, or `uv tool add rust-just` then `uv run just <recipe>`.
-
-Run `just` to list recipes: `just update-ldo-pwsh` (install or force-update LibreDevOpsHelpers from
-PSGallery), `just validate`, `just scan` (Trivy only), `just pwsh-analyze` (PSScriptAnalyzer only),
-`just plan`, `just apply`, `just destroy`, `just e2e`, `just test`, and `just docs` (the
-plan/apply/destroy recipes mirror the action, including the storage firewall dance; `just e2e`
-applies an example then always destroys it, defaulting to `minimal`, so nothing is left running).
-Releasing is also `just`:
-`just increment-release [patch|minor|major]` bumps, tags, and publishes a GitHub release, and the
-Terraform Registry picks up the tag.
-
-## Security scan exceptions
-
-This module is scanned with [Trivy](https://github.com/aquasecurity/trivy); HIGH and CRITICAL
-findings fail the build. Any waiver is a deliberate, reviewed decision, never a way to quiet a
-finding that should be fixed. Waivers live in [`.trivyignore.yaml`](./.trivyignore.yaml) (the
-machine-applied source of truth, passed to Trivy with `--ignorefile`) and are mirrored in the table
-below so the reason is auditable.
-
-| Trivy ID | Resource | Finding | Justification |
-|----------|----------|---------|---------------|
-| _None_   |          |         |               |
-
-To add an exception: add an entry to `.trivyignore.yaml` (`id`, optional `paths` to scope it, and a
-`statement` recording why), then add a matching row here. Where the finding is out of this module's
-scope, point the justification at the Libre DevOps module that does address it (for example the
-private-endpoint module). Both the file and this table are reviewed in the pull request.
-
-## Reference
-
-The Requirements, Providers, Inputs, Outputs, and Resources below are generated by `terraform-docs`.
+The examples are runnable: `minimal` is a resolver with one inbound endpoint (the smallest
+billable set); `complete` is the full family with a corp forwarding rule, the disabled "."
+wildcard, and the ruleset linked back to its vnet.

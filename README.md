@@ -1,10 +1,4 @@
 <!--
-  This is the template for every Libre DevOps Terraform module. When you create a module from it:
-    - replace the title, tagline, and the CI workflow / repo name in the badge URLs
-    - replace the resources in main.tf, and the variables, outputs, and examples to match
-    - run `just docs` (or Sort-LdoTerraform.ps1) to regenerate the section between the markers
--->
-<!--
   Keep the title and badges OUTSIDE the centered <div>: the Terraform Registry's markdown renderer
   does not parse markdown inside an HTML block, so a # heading or [![badge]] in the div renders as
   literal text on the registry. Only the logo (HTML) goes in the div.
@@ -18,70 +12,45 @@
   </a>
 </div>
 
-# Terraform Module Template
+# Terraform Azure Private DNS Resolver
 
-A starting point for Libre DevOps Terraform modules: the standard file layout, examples, tests, and tooling.
+Azure DNS Private Resolver: resolver, inbound and outbound endpoints, forwarding rulesets,
+rules, and vnet links, the hybrid DNS piece that keeps resolution working once anything goes
+private-endpoint-only.
 
-[![CI](https://github.com/libre-devops/terraform-module-template/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-module-template/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/libre-devops/terraform-module-template?sort=semver&label=release)](https://github.com/libre-devops/terraform-module-template/releases/latest)
+[![CI](https://github.com/libre-devops/terraform-azurerm-private-dns-resolver/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-azurerm-private-dns-resolver/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/libre-devops/terraform-azurerm-private-dns-resolver?sort=semver&label=release)](https://github.com/libre-devops/terraform-azurerm-private-dns-resolver/releases/latest)
 [![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)
-[![License](https://img.shields.io/github/license/libre-devops/terraform-module-template)](./LICENSE)
+[![License](https://img.shields.io/github/license/libre-devops/terraform-azurerm-private-dns-resolver)](./LICENSE)
 
 ---
 
-## Usage
+## Overview
 
-```hcl
-module "this" {
-  source = "libre-devops/<module>/azurerm"
+The DNS Private Resolver is what lets on-premises networks resolve Azure privatelink zones
+(inbound) and lets Azure conditionally forward corp domains back out (outbound), without
+running DNS VMs. The module manages the whole six-resource family as typed maps, cross
+referenced by key:
 
-  name     = "rg-ldo-uks-dev-01"
-  location = "uksouth"
-  tags     = { environment = "dev" }
-}
-```
+- **Resolvers** bind to a vnet (Azure allows exactly one per vnet); **inbound endpoints** give
+  peered and on-premises networks an IP to query, on a dedicated subnet delegated to
+  Microsoft.Network/dnsResolvers; **outbound endpoints** (their own delegated subnet) carry
+  conditional forwarding out.
+- **Forwarding rulesets** bind outbound endpoints, **rules** send FQDNs (trailing dot enforced
+  at plan time, ARM refuses them otherwise) to target DNS servers, and a bare "." domain is the
+  documented forward-everything wildcard, with its caveats spelled out on the variable: the
+  target must also resolve public names, Azure-reserved domains bypass it, and it must never be
+  used on a vnet carrying an ExpressRoute gateway. **Vnet links** make rules apply to spokes.
+- **Cost is treated as a first-class concern**: endpoints bill hourly whether used or not, so
+  check blocks surface rulesets that forward nothing and outbound endpoints nothing consumes,
+  and this repo's CI destroy step runs unconditionally so even a failed apply cannot strand
+  endpoints.
+- **Composition-ready outputs**: ids and zipmaps per family, and inbound_endpoint_ips, the
+  addresses on-premises conditional forwarders and DNS server settings point at.
 
-## Examples
-
-- [`examples/minimal`](./examples/minimal) - the smallest valid call (required inputs only).
-- [`examples/complete`](./examples/complete) - every supported input exercised.
-
-## Developing
-
-Local work needs **PowerShell 7+** and **[`just`](https://github.com/casey/just)**, because the recipes
-wrap the [LibreDevOpsHelpers](https://www.powershellgallery.com/packages/LibreDevOpsHelpers)
-PowerShell module (the same engine the `libre-devops/terraform-azure` action runs in CI). Install
-just with `brew install just`, or `uv tool add rust-just` then `uv run just <recipe>`.
-
-Run `just` to list recipes: `just update-ldo-pwsh` (install or force-update LibreDevOpsHelpers from
-PSGallery), `just validate`, `just scan` (Trivy only), `just pwsh-analyze` (PSScriptAnalyzer only),
-`just plan`, `just apply`, `just destroy`, `just e2e`, `just test`, and `just docs` (the
-plan/apply/destroy recipes mirror the action, including the storage firewall dance; `just e2e`
-applies an example then always destroys it, defaulting to `minimal`, so nothing is left running).
-Releasing is also `just`:
-`just increment-release [patch|minor|major]` bumps, tags, and publishes a GitHub release, and the
-Terraform Registry picks up the tag.
-
-## Security scan exceptions
-
-This module is scanned with [Trivy](https://github.com/aquasecurity/trivy); HIGH and CRITICAL
-findings fail the build. Any waiver is a deliberate, reviewed decision, never a way to quiet a
-finding that should be fixed. Waivers live in [`.trivyignore.yaml`](./.trivyignore.yaml) (the
-machine-applied source of truth, passed to Trivy with `--ignorefile`) and are mirrored in the table
-below so the reason is auditable.
-
-| Trivy ID | Resource | Finding | Justification |
-|----------|----------|---------|---------------|
-| _None_   |          |         |               |
-
-To add an exception: add an entry to `.trivyignore.yaml` (`id`, optional `paths` to scope it, and a
-`statement` recording why), then add a matching row here. Where the finding is out of this module's
-scope, point the justification at the Libre DevOps module that does address it (for example the
-private-endpoint module). Both the file and this table are reviewed in the pull request.
-
-## Reference
-
-The Requirements, Providers, Inputs, Outputs, and Resources below are generated by `terraform-docs`.
+The examples are runnable: `minimal` is a resolver with one inbound endpoint (the smallest
+billable set); `complete` is the full family with a corp forwarding rule, the disabled "."
+wildcard, and the ruleset linked back to its vnet.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
@@ -105,19 +74,38 @@ No modules.
 
 | Name | Type |
 |------|------|
-| [azurerm_resource_group.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/resource_group) | resource |
+| [azurerm_private_dns_resolver.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/private_dns_resolver) | resource |
+| [azurerm_private_dns_resolver_dns_forwarding_ruleset.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/private_dns_resolver_dns_forwarding_ruleset) | resource |
+| [azurerm_private_dns_resolver_forwarding_rule.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/private_dns_resolver_forwarding_rule) | resource |
+| [azurerm_private_dns_resolver_inbound_endpoint.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/private_dns_resolver_inbound_endpoint) | resource |
+| [azurerm_private_dns_resolver_outbound_endpoint.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/private_dns_resolver_outbound_endpoint) | resource |
+| [azurerm_private_dns_resolver_virtual_network_link.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/private_dns_resolver_virtual_network_link) | resource |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_resource_groups"></a> [resource\_groups](#input\_resource\_groups) | List of resource groups to create. | <pre>list(object({<br/>    name     = string<br/>    location = string<br/>    tags     = optional(map(string), {})<br/>  }))</pre> | `[]` | no |
+| <a name="input_forwarding_rules"></a> [forwarding\_rules](#input\_forwarding\_rules) | Map of forwarding rules keyed by rule name (purpose form). Each rule sends queries for<br/>domain\_name (which ARM requires as an FQDN WITH the trailing dot, for example<br/>corp.contoso.com.) from a ruleset to one or more target DNS servers. A domain\_name of just<br/>"." is the wildcard: it forwards ALL domains, the force-tunnel posture that sends every<br/>query in linked vnets to the targets (more specific rules still win). Wildcard caveats per<br/>the docs: the target DNS service must be able to resolve PUBLIC names (Azure services<br/>depend on public resolution), a set of Azure-reserved domains bypasses the wildcard, and<br/>never wildcard a vnet that carries an ExpressRoute virtual network gateway (it breaks<br/>management connectivity). Reference an in-module ruleset by map key (ruleset) or an<br/>external one by id (ruleset\_id). | <pre>map(object({<br/>    ruleset    = optional(string)<br/>    ruleset_id = optional(string)<br/><br/>    domain_name = string<br/>    enabled     = optional(bool, true)<br/>    metadata    = optional(map(string), {})<br/><br/>    target_dns_servers = list(object({<br/>      ip_address = string<br/>      port       = optional(number, 53)<br/>    }))<br/>  }))</pre> | `{}` | no |
+| <a name="input_forwarding_rulesets"></a> [forwarding\_rulesets](#input\_forwarding\_rulesets) | Map of DNS forwarding rulesets keyed by name (dnsfrs-...). A ruleset binds to one or more<br/>outbound endpoints and carries forwarding rules; vnet links attach it to the networks that<br/>should use those rules. Reference in-module outbound endpoints by map key<br/>(outbound\_endpoints) or external ones by id (outbound\_endpoint\_ids); at least one across<br/>both. | <pre>map(object({<br/>    outbound_endpoints    = optional(list(string), [])<br/>    outbound_endpoint_ids = optional(list(string), [])<br/>  }))</pre> | `{}` | no |
+| <a name="input_inbound_endpoints"></a> [inbound\_endpoints](#input\_inbound\_endpoints) | Map of inbound endpoints keyed by name (in-...). An inbound endpoint gives on-premises and<br/>peered networks an IP inside the vnet to send DNS queries to. The subnet must be dedicated<br/>and delegated to Microsoft.Network/dnsResolvers. Reference an in-module resolver by map key<br/>(resolver) or an external one by id (resolver\_id). | <pre>map(object({<br/>    resolver    = optional(string)<br/>    resolver_id = optional(string)<br/><br/>    subnet_id                    = string<br/>    private_ip_allocation_method = optional(string, "Dynamic")<br/>  }))</pre> | `{}` | no |
+| <a name="input_location"></a> [location](#input\_location) | Azure region for the resolver resources. | `string` | n/a | yes |
+| <a name="input_outbound_endpoints"></a> [outbound\_endpoints](#input\_outbound\_endpoints) | Map of outbound endpoints keyed by name (out-...). An outbound endpoint is where conditional<br/>forwarding leaves the vnet; rulesets bind to it. The subnet must be dedicated and delegated<br/>to Microsoft.Network/dnsResolvers (a different subnet from the inbound endpoint). Reference<br/>an in-module resolver by map key (resolver) or an external one by id (resolver\_id). | <pre>map(object({<br/>    resolver    = optional(string)<br/>    resolver_id = optional(string)<br/><br/>    subnet_id = string<br/>  }))</pre> | `{}` | no |
+| <a name="input_resolvers"></a> [resolvers](#input\_resolvers) | Map of DNS private resolvers keyed by name (dnspr-...). Azure allows ONE resolver per<br/>virtual network, and the resolver must live in the vnet's region. Endpoints reference their<br/>resolver by this map's keys. | <pre>map(object({<br/>    virtual_network_id = string<br/>  }))</pre> | `{}` | no |
+| <a name="input_resource_group_id"></a> [resource\_group\_id](#input\_resource\_group\_id) | Id of the resource group to deploy into; the name is parsed from the id. | `string` | n/a | yes |
+| <a name="input_tags"></a> [tags](#input\_tags) | Tags applied to all resources. | `map(string)` | `{}` | no |
+| <a name="input_virtual_network_links"></a> [virtual\_network\_links](#input\_virtual\_network\_links) | Map of ruleset virtual network links keyed by link name (purpose form). A link makes a<br/>ruleset's forwarding rules apply to a vnet's DNS resolution; link every spoke that should<br/>follow the rules. Reference an in-module ruleset by map key (ruleset) or an external one by<br/>id (ruleset\_id). | <pre>map(object({<br/>    ruleset    = optional(string)<br/>    ruleset_id = optional(string)<br/><br/>    virtual_network_id = string<br/>    metadata           = optional(map(string), {})<br/>  }))</pre> | `{}` | no |
 
 ## Outputs
 
 | Name | Description |
 |------|-------------|
-| <a name="output_ids"></a> [ids](#output\_ids) | Map of resource group name to its id. |
-| <a name="output_names"></a> [names](#output\_names) | Map of resource group name to its name. |
-| <a name="output_tags"></a> [tags](#output\_tags) | Map of resource group name to its tags. |
+| <a name="output_forwarding_rule_ids"></a> [forwarding\_rule\_ids](#output\_forwarding\_rule\_ids) | Map of forwarding rule name to its id. |
+| <a name="output_forwarding_ruleset_ids"></a> [forwarding\_ruleset\_ids](#output\_forwarding\_ruleset\_ids) | Map of forwarding ruleset name to its id. |
+| <a name="output_forwarding_ruleset_ids_zipmap"></a> [forwarding\_ruleset\_ids\_zipmap](#output\_forwarding\_ruleset\_ids\_zipmap) | Map of forwarding ruleset name to {name, id} for easy composition. |
+| <a name="output_inbound_endpoint_ids"></a> [inbound\_endpoint\_ids](#output\_inbound\_endpoint\_ids) | Map of inbound endpoint name to its id. |
+| <a name="output_inbound_endpoint_ips"></a> [inbound\_endpoint\_ips](#output\_inbound\_endpoint\_ips) | Map of inbound endpoint name to the private IP on-premises and peered networks send DNS queries to (the value DNS server settings and conditional forwarders point at). |
+| <a name="output_outbound_endpoint_ids"></a> [outbound\_endpoint\_ids](#output\_outbound\_endpoint\_ids) | Map of outbound endpoint name to its id. |
+| <a name="output_resolver_ids"></a> [resolver\_ids](#output\_resolver\_ids) | Map of resolver name to its id. |
+| <a name="output_resolver_ids_zipmap"></a> [resolver\_ids\_zipmap](#output\_resolver\_ids\_zipmap) | Map of resolver name to {name, id} for easy composition. |
+| <a name="output_virtual_network_link_ids"></a> [virtual\_network\_link\_ids](#output\_virtual\_network\_link\_ids) | Map of virtual network link name to its id. |
 <!-- END_TF_DOCS -->

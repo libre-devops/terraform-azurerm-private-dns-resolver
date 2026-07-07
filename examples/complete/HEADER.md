@@ -14,7 +14,9 @@
 
 # Complete example
 
-Exercises the fuller surface of this module. The environment comes from the Terraform workspace
+Exercises the full six-resource family: inbound and outbound endpoints on their own delegated
+subnets, a forwarding ruleset, a corp conditional forwarding rule plus the documented "."
+force-tunnel wildcard (shipped disabled), and the ruleset linked back to the vnet. The environment comes from the Terraform workspace
 (`terraform.workspace`), not a variable. Run it with `just e2e complete`, which applies the stack
 then always destroys it.
 
