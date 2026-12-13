@@ -56,15 +56,15 @@ wildcard, and the ruleset linked back to its vnet.
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0, < 2.0.0 |
-| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.17.0, < 2.0.0 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Modules
 
@@ -73,7 +73,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [azurerm_private_dns_resolver.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/private_dns_resolver) | resource |
 | [azurerm_private_dns_resolver_dns_forwarding_ruleset.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/private_dns_resolver_dns_forwarding_ruleset) | resource |
 | [azurerm_private_dns_resolver_forwarding_rule.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/private_dns_resolver_forwarding_rule) | resource |
@@ -84,7 +84,7 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_forwarding_rules"></a> [forwarding\_rules](#input\_forwarding\_rules) | Map of forwarding rules keyed by rule name (purpose form). Each rule sends queries for<br/>domain\_name (which ARM requires as an FQDN WITH the trailing dot, for example<br/>corp.contoso.com.) from a ruleset to one or more target DNS servers. A domain\_name of just<br/>"." is the wildcard: it forwards ALL domains, the force-tunnel posture that sends every<br/>query in linked vnets to the targets (more specific rules still win). Wildcard caveats per<br/>the docs: the target DNS service must be able to resolve PUBLIC names (Azure services<br/>depend on public resolution), a set of Azure-reserved domains bypasses the wildcard, and<br/>never wildcard a vnet that carries an ExpressRoute virtual network gateway (it breaks<br/>management connectivity). Reference an in-module ruleset by map key (ruleset) or an<br/>external one by id (ruleset\_id). | <pre>map(object({<br/>    ruleset    = optional(string)<br/>    ruleset_id = optional(string)<br/><br/>    domain_name = string<br/>    enabled     = optional(bool, true)<br/>    metadata    = optional(map(string), {})<br/><br/>    target_dns_servers = list(object({<br/>      ip_address = string<br/>      port       = optional(number, 53)<br/>    }))<br/>  }))</pre> | `{}` | no |
 | <a name="input_forwarding_rulesets"></a> [forwarding\_rulesets](#input\_forwarding\_rulesets) | Map of DNS forwarding rulesets keyed by name (dnsfrs-...). A ruleset binds to one or more<br/>outbound endpoints and carries forwarding rules; vnet links attach it to the networks that<br/>should use those rules. Reference in-module outbound endpoints by map key<br/>(outbound\_endpoints) or external ones by id (outbound\_endpoint\_ids); at least one across<br/>both. | <pre>map(object({<br/>    outbound_endpoints    = optional(list(string), [])<br/>    outbound_endpoint_ids = optional(list(string), [])<br/>  }))</pre> | `{}` | no |
 | <a name="input_inbound_endpoints"></a> [inbound\_endpoints](#input\_inbound\_endpoints) | Map of inbound endpoints keyed by name (in-...). An inbound endpoint gives on-premises and<br/>peered networks an IP inside the vnet to send DNS queries to. The subnet must be dedicated<br/>and delegated to Microsoft.Network/dnsResolvers. Reference an in-module resolver by map key<br/>(resolver) or an external one by id (resolver\_id). | <pre>map(object({<br/>    resolver    = optional(string)<br/>    resolver_id = optional(string)<br/><br/>    subnet_id                    = string<br/>    private_ip_allocation_method = optional(string, "Dynamic")<br/>  }))</pre> | `{}` | no |
@@ -98,7 +98,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_forwarding_rule_ids"></a> [forwarding\_rule\_ids](#output\_forwarding\_rule\_ids) | Map of forwarding rule name to its id. |
 | <a name="output_forwarding_ruleset_ids"></a> [forwarding\_ruleset\_ids](#output\_forwarding\_ruleset\_ids) | Map of forwarding ruleset name to its id. |
 | <a name="output_forwarding_ruleset_ids_zipmap"></a> [forwarding\_ruleset\_ids\_zipmap](#output\_forwarding\_ruleset\_ids\_zipmap) | Map of forwarding ruleset name to {name, id} for easy composition. |
